@@ -1,6 +1,6 @@
 import marimo
 
-__generated_with = "0.18.4"
+__generated_with = "0.25.2"
 app = marimo.App(width="full")
 
 
@@ -90,20 +90,19 @@ def _():
         "Price25",
         "Cha24_WL",
         "Cha24_SL_WL",
-        "Original",
-        "BCGless",
         "Models",
-        "X-ray"
+        "X-ray",
+        "Smoothed X-ray"
     ]
     ls_lambda_type = [
         "lensing map",
         "lensing map",
         "lensing map",
         "lensing map",
-        "stellar light",
-        "bcgless map",
         "models light",
-        "xray map"
+        "original xray map",
+        "smoothed xray map"
+
     ]
 
     #ls_lambda_map=["uniform"]
@@ -298,7 +297,7 @@ def _(
                 elif do_lambda_map == "Models":
                   _axs2[_j].set_ylabel("Models [10 nJy]")
                 elif do_lambda_map == "X-ray":
-                  _axs2[_j].set_ylabel("X-ray emission [counts]")
+                  _axs2[_j].set_ylabel("Smoothed X-ray emission [counts]")
                 if _j > 1:
                   _axs2[_j].set_xlabel(r"n$_{\rm GCs}$ [arcsec$^{-2}$]")
                 _j += 1
@@ -517,7 +516,7 @@ def _(
             )
             plt.show()
 
-    do_ratio()
+    #do_ratio()
     return
 
 
@@ -677,6 +676,7 @@ def _(LogNorm, numpy, os, plt):
         )
         fig.savefig(os.path.join(out_path, fname), bbox_inches="tight")
         plt.close()
+
     return (figure_side_by_side_number_density_gcs_lambda_map,)
 
 

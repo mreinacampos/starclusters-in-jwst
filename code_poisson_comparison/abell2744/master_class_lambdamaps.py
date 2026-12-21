@@ -229,4 +229,4 @@ class XrayMap(LambdaMap):
         LambdaMap.__init__(self, name, kind)
 
         # load the actual mosaic and their header and WCS
-        self.wcs, self.header, self.img = self.load_xray_map()
+        self.wcs, self.header, self.img = self.load_xray_map(kind)

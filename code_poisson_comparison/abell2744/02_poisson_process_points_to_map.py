@@ -1,6 +1,6 @@
 import marimo
 
-__generated_with = "0.23.5"
+__generated_with = "0.25.2"
 app = marimo.App(width="full")
 
 
@@ -43,9 +43,9 @@ def _(mo):
 @app.cell
 def _(os):
     # decide whether to render all the figures or not
-    do_figures = False
+    do_figures = True
     # decide whether to be verbose or not
-    do_verbose = False
+    do_verbose = True
     # create the output path for the tables
     out_path = os.path.join(".", "tables", "points_to_maps")
     if not os.path.exists(out_path):
@@ -74,26 +74,20 @@ def _(os):
 
     # determine the lambda maps (predictor maps) to compare against
     ls_lambda_map = [
+        "X-ray",
+        "Smoothed X-ray",
         "Models",
-        #"uniform",
-        #"noisy",
         "Cha24_SL_WL",
         "Cha24_WL",
-        "X-ray",
-        "Original",
-        "BCGless",
         "Price25",
         "Bergamini23"
     ]
     ls_lambda_type = [
+        "original xray map",
+        "smoothed xray map",
         "models light",
-        #"uniform map",
-        # "noisy map",
         "lensing map",
         "lensing map",
-        "xray map",
-        "stellar light",
-        "bcgless map",
         "lensing map",
         "lensing map"
     ]
@@ -101,9 +95,6 @@ def _(os):
     # flag for bootstrap resampling
     do_bootstrap = True
     n_bootstrap = 200
-
-    #ls_lambda_map = ["Models"]#, "extended"]
-    #ls_lambda_type = ["models light"]#, "extended map"]
     return (
         do_bootstrap,
         do_figures,
@@ -173,16 +164,32 @@ def _(
     out_path,
     time,
 ):
+    def create_table_with_results(dict_results, gcs_name, do_lambda_map, out_path, do_bootstrap, n_bootstrap, postfix=""):
+        # create the astropy Table to store it as ecsv
+        table = Table(dict_results)
+        if do_bootstrap:
+            table.meta["description"] = f"Bootstrap resampling of the Poisson probability for {gcs_name} and {do_lambda_map} lambda map"
+            name = "bootstrap_N{:d}_".format(n_bootstrap)
+        else:
+            table.meta["description"] = f"Poisson probability for {gcs_name} and {do_lambda_map} lambda map"
+            name = ""
+        fname = os.path.join(out_path, f"{name}table_{gcs_name}{postfix}.ecsv".replace(" ", "_"))
+        table.write(fname, overwrite=True)
+
+
     # loop over the different types of maps
     for gcs_name, gcs_label in zip(ls_gcs_populations, ls_gcs_labels):
         print("\n========================================")
         # create the dictionary to store the results
         dict_results = {}
+        dict_results_nonorm = {}
 
         for do_lambda_map, type_map in zip(ls_lambda_map, ls_lambda_type):
 
             # create a list to gather the bootstrap results for this combination of GCs and lambda map
             dict_results[do_lambda_map] = []
+            dict_results_nonorm[do_lambda_map] = []
+
             # generate the seed and RNG for the bootstrap resampling
             rng = numpy.random.default_rng(seed = 42)
 
@@ -193,7 +200,7 @@ def _(
                 print(
                     f"*** {gcs_name}--{do_lambda_map} for {bright_gcs.mask_catalogue.sum()} GCs - Bootstrap iteration {idx_bootstrap+1}/{n_bootstrap} ***"
                 )
-            
+
                 # create the instance of the lensing map class
                 lambda_map = mfc.create_instance_lambda_map(
                     type_map, do_lambda_map, bright_gcs, abell2744
@@ -235,10 +242,11 @@ def _(
 
                 start = time.time()
                 ### Calculate the Poisson probability of observing the GCs given the lambda map and the selection function
-                ln_prob = mfc.calculate_continuous_spatial_poisson_probability(
+                ln_prob, ln_prob_nonorm = mfc.calculate_continuous_spatial_poisson_probability(
                     lambda_map, bright_gcs, do_verbose=do_verbose
                 )
                 dict_results[do_lambda_map].append(ln_prob)
+                dict_results_nonorm[do_lambda_map].append(ln_prob_nonorm)
 
                 if do_verbose:
                   print(
@@ -264,21 +272,16 @@ def _(
                 # mvf.figure_effective_occurrence_rate_with_gcs(abell2744, bright_gcs, lambda_map,
                 #                                              out_path_images, lambda_eff)
 
+        
             # create the astropy Table to store it as ecsv
-            table = Table(dict_results)
-            if do_bootstrap:
-                table.meta["description"] = f"Bootstrap resampling of the Poisson probability for {gcs_name} and {do_lambda_map} lambda map"
-                name = "bootstrap_N{:d}_".format(n_bootstrap)
-            else:
-                table.meta["description"] = f"Poisson probability for {gcs_name} and {do_lambda_map} lambda map"
-                name = ""
-            fname = os.path.join(out_path, f"{name}table_{gcs_name}.ecsv".replace(" ", "_"))
-            table.write(fname, overwrite=True)
+            create_table_with_results(dict_results, gcs_name, do_lambda_map, out_path, do_bootstrap, n_bootstrap, postfix="")
+            create_table_with_results(dict_results_nonorm, gcs_name, do_lambda_map, out_path, do_bootstrap, n_bootstrap, postfix="_nonorm")
 
             # delete the objects to free up memory
-            del lambda_map, ln_prob, table
+            del lambda_map, ln_prob, ln_prob_nonorm, bright_gcs, rebin_sky_noise_img, rebin_sky_noise_wcs, rebin_sky_noise_hdr
+            print("\n")
         # delete variables to free up memory
-        del dict_results
+        del dict_results, dict_results_nonorm
     print("\n")
     return
 

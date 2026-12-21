@@ -216,11 +216,17 @@ class LambdaMapLoaders:
 
         # determine the critical surface density
         if self.name in ["Furtak23", "Price25", "Bergamini23"]:
+            if self.name in ["Furtak23", "Price25"]:
+                da = 935.6 * u.Mpc # angular distance at z = 0.308 for their cosmology
+            
+            elif self.name in ["Bergamini23"]:
+                da = 934 * u.Mpc # angular distance at z = 0.3072 for their cosmology
+
             sigma_cr = (constants.c.to("kpc/s") ** 2) / (
                 4
                 * numpy.pi
                 * constants.G.to("kpc3 / (Msun s2)")
-                * galaxy_cluster.distance.to("kpc")
+                * da.to("kpc")
             )
         elif (
             "Cha24" in self.name
@@ -273,17 +279,28 @@ class LambdaMapLoaders:
         img = img.to(unit)
         return wcs.WCS(header), header, img
 
-    def load_xray_map(self):
-        fname = os.path.join(
-            ".",
-            "data",
-            "Xray_Chandra_ID8477",
-            "primary",
-            "acisf08477N003_cntr_img2.fits",
-        )
+    def load_xray_map(self, kind : str):
+        if "original" in kind:
+            fname = os.path.join(
+                ".",
+                "data",
+                "Xray_Chandra_ID8477",
+                "primary",
+                "acisf08477N003_cntr_img2.fits",
+            )
+        elif "smoothed" in kind:
+            fname = os.path.join(
+                ".",
+                "data",
+                "Xray_Chandra_ID8477",
+                "primary",
+                "acisf08477N003_cntr_img2_smoothed_20p00kpc.fits",
+            )
         with fits.open(fname, output_verify="fix") as fits_table:
             header = fits_table[0].header
             img = fits_table[0].data.T + 1e-10
 
         unit = u.dimensionless_unscaled
         return wcs.WCS(header), header, img * unit
+    
+    

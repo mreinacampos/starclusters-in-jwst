@@ -35,7 +35,7 @@ def create_instance_lambda_map(
             lambda_map = LensingMap(do_lambda_map, type_map)
     elif type_map in ["stellar light", "bcgless map", "segmap", "models light"]:
         lambda_map = StellarLightMap(do_lambda_map, type_map)
-    elif type_map in ["xray map"]:
+    elif type_map in ["xray map", "original xray map", "smoothed xray map"]:
         lambda_map = XrayMap(do_lambda_map, type_map)
     return lambda_map
 
@@ -214,10 +214,38 @@ def calculate_continuous_spatial_poisson_probability(
     # find the pixels of the GCs within the lambda map
     pixels = find_pixels_within_lambda_map(gcs, lambda_map)
 
-    # renormalize the lambda map to be between [0, 1]
+    # renormalize the lambda map to be between [0, 1] and dimensionless
     lambda_map.img = renormalize_map(lambda_map.img)
 
     start = time.time()
+    
+    ### Normalization term
+    # sum_i ^k Lambda_eff (Bi) = (int_x int_y dx dy lambda(x,y) ) (int_mag int_noise d mag dnoise s(mag,noise))
+    
+    # s (mag, noise) = gcs.probability_of_recovery(mag,log10 noise)
+    # integral over the area of the map and the magnitude and noise range of the GCs
+    int_lambda = numpy.sum(lambda_map.img) # integrating over the pixels #* lambda_map.wcs.proj_plane_pixel_area().to("arcsec^2")
+    def s_integrand(log10_noise, mag):
+        return float(gcs.probability_of_recovery(mag * u.ABmag, log10_noise))
+    # get the limits for the integration over the magnitude and noise range of the GCs
+    m_min = 20.371 # hardcoded -- these are the limits for the entire GC catalogue -- taken as the limits of the model
+    m_max = 31.341
+    n_min = 1.474696928116829
+    n_max = 3.5470444031525767
+    int_s, estimated_error = scipy.integrate.dblquad(
+        s_integrand,
+        m_min, m_max,
+        lambda mag: n_min, # n = log10 noise
+        lambda mag: n_max,
+    )    
+    normalization_term = int_lambda * int_s
+    
+    if do_verbose:
+        print(
+            f"[calculate_spatial_poisson_probability] Normalization term = {normalization_term:.10e} - int_lambda = {int_lambda:.10e}, int_s = {int_s:.10e} - mag and noise limits: [{m_min:.2f}, {m_max:.2f}], [{n_min:.2f}, {n_max:.2f}]"
+        )
+    
+    
     # choose the values of the rate for the pixels that contain GCs
     ln_effective_rate = numpy.log(
         lambda_map.img[pixels[:, 0], pixels[:, 1]].value * gcs.prob
@@ -227,14 +255,15 @@ def calculate_continuous_spatial_poisson_probability(
     mask = numpy.isinf(ln_effective_rate) | numpy.isnan(ln_effective_rate)
     if numpy.sum(mask):
         print("Missing data on {:d} points".format(numpy.sum(mask)))
-    # calculate the Poisson probability as ln P = sum_i ln(ln_effective_rate)
-    ln_prob = numpy.sum(ln_effective_rate[~mask])
+    # calculate the Poisson probability as ln P = sum_i ln(ln_effective_rate) - normalization_term
+    ln_prob = -normalization_term + numpy.sum(ln_effective_rate[~mask])
+    ln_prob_nonorm = numpy.sum(ln_effective_rate[~mask])
 
     if do_verbose:
         print(
             f"[calculate_spatial_poisson_probability] Calculating ln_prob p={ln_prob:.10e} took {time.time() - start:.10e} seconds"
         )
-    return ln_prob
+    return ln_prob, ln_prob_nonorm
 
 
 def spawn_magnitudes(

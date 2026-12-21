@@ -1,6 +1,6 @@
 import marimo
 
-__generated_with = "0.18.4"
+__generated_with = "0.25.2"
 app = marimo.App(width="full")
 
 
@@ -34,18 +34,18 @@ def _(os):
     # decide how many iteration we'll do
     number_iterations = 100  # 200#500
     # decide whether to be verbose
-    do_verbose = False
+    do_verbose = True
 
     # create the output path
-    out_path = os.path.join(".", "tables", "maps_to_maps")
+    out_path = os.path.join(".", "tables", "test_maps_to_maps")
     if not os.path.exists(out_path):
         os.makedirs(out_path)
 
     # determine the samples of GCs
-    do_bright_gcs = False
+    do_bright_gcs = True
     do_bright_blue_gcs = True
-    do_bright_red_gcs = False
-    do_high_quality_gcs = False
+    do_bright_red_gcs = True
+    do_high_quality_gcs = True
 
     ls_gcs_populations = []
     ls_gcs_labels = []
@@ -70,28 +70,22 @@ def _(os):
 
     # determine the lambda maps (predictor maps) to compare against
     ls_lambda_map = [
-        "Models",
-        "uniform",
-        "noisy",
-        "Cha24_SL_WL",
+        #"X-ray",
+        #"Smoothed X-ray",
+        #"Models",
+        #"Cha24_SL_WL",
         "Cha24_WL",
-        "X-ray",
-        "Original",
-        #"BCGless",
         "Price25",
-        "Bergamini23"
+        #"Bergamini23"
     ]
     ls_lambda_type = [
-        "models light",
-        "uniform map",
-        "noisy map",
+        #  "original xray map",
+        #"smoothed xray map",
+        #"models light",
         "lensing map",
         "lensing map",
-        "xray map",
-        "stellar light",
-        #"bcgless map",
-        "lensing map",
-        "lensing map"
+        #"lensing map",
+        #"lensing map"
     ]
 
     # ls_lambda_map = ["uniform"]
@@ -109,6 +103,11 @@ def _(os):
         number_iterations,
         out_path,
     )
+
+
+@app.cell
+def _():
+    return
 
 
 @app.cell(hide_code=True)
@@ -171,6 +170,18 @@ def _(
     time,
     u,
 ):
+    def create_table_with_results(dict_results, gcs_name, do_lambda_map1, do_lambda_map2, out_path, postfix=""):
+        # create the astropy Table to store it as ecsv
+        table = Table(dict_results)
+        tname = os.path.join(
+            out_path,
+            f"table_{gcs_name}_testing_{do_lambda_map1}-{do_lambda_map2}{postfix}.ecsv".replace(
+                " ", "_"
+            ),
+        )
+        table.write(tname, overwrite=True)
+        print("Table saved to {:s}".format(tname))
+
     # loop over each GC sample - it defines the number of data points to spawn
     for gcs_name, gcs_label in zip(ls_gcs_populations, ls_gcs_labels):
         # 2: create the instance of the GCs class
@@ -193,13 +204,11 @@ def _(
                 ) and do_lambda_map1 != do_lambda_map2:
                     continue
 
-                # skip the cases where one of the maps is not "Models"
-                if "Models" not in [do_lambda_map1, do_lambda_map2]:
-                    continue
-
                 # prepare a dictionary to store the results
                 ls_results = []
+                ls_results_nonorm = []
                 dict_results = {}
+                dict_results_nonorm = {}
                 print(
                     f"\n*** {gcs_name}: {do_lambda_map1}--{do_lambda_map2} for {number_gcs} GCs"
                 )
@@ -493,10 +502,11 @@ def _(
 
                     start = time.time()
                     ### Calculate the Poisson probability of observing the GCs given the lambda map and the selection function
-                    ln_prob = mfc.calculate_continuous_spatial_poisson_probability(
+                    ln_prob, ln_prob_nonorm = mfc.calculate_continuous_spatial_poisson_probability(
                         lambda_map2, datapoints, do_verbose=do_verbose
                     )
                     ls_results.append(ln_prob)
+                    ls_results_nonorm.append(ln_prob_nonorm)
                     if do_verbose:
                         print(
                             f"[main] Time to calculate the probability - time elapsed = {time.time() - start:.2f} s"
@@ -513,23 +523,20 @@ def _(
                 dict_results[
                     "{:s}-{:s}".format(do_lambda_map1, do_lambda_map2)
                 ] = ls_results
+                dict_results_nonorm[
+                    "{:s}-{:s}".format(do_lambda_map1, do_lambda_map2)
+                ] = ls_results_nonorm
 
                 print(f"Cross-testing of {do_lambda_map1}-{do_lambda_map2} is done")
 
                 # save the results to a table
-                table = Table(dict_results)
-                tname = os.path.join(
-                    out_path,
-                    f"table_{gcs_name}_testing_{do_lambda_map1}-{do_lambda_map2}.ecsv".replace(
-                        " ", "_"
-                    ),
-                )
-                table.write(tname, overwrite=True)
-                print("Table saved to {:s}".format(tname))
+                create_table_with_results(dict_results, gcs_name, do_lambda_map1, do_lambda_map2, out_path, postfix="")
+                create_table_with_results(dict_results_nonorm, gcs_name, do_lambda_map1, do_lambda_map2, out_path, postfix="_nonorm")
 
                 # delete the variables to save memory
-                del gnr_inds, gnr_f150w, ls_results, dict_results, table
+                del gnr_inds, gnr_f150w, ls_results, dict_results, dict_results_nonorm, ls_results_nonorm
                 del lambda_map1, lambda_map2
+                print("\n")
         # delete the variables to save memory
         del bright_gcs
     return
