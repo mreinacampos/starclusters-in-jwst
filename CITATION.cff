@@ -1,0 +1,36 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite both the article from preferred-citation and the software itself."
+title: "starclusters-in-jwst: scripts to compare the spatial distribution of globular clusters with galactic components"
+abstract: "Scripts to compute the likelihood that the spatial distribution of globular clusters in a galaxy cluster follows an inhomogeneous Poisson point process set by maps of different galactic components, applied to Abell 2744."
+authors:
+  - family-names: "Reina-Campos"
+    given-names: "Marta"
+    orcid: "https://orcid.org/0000-0002-8556-4280"
+version: 1.1.0
+date-released: 2026-12-21
+license: MIT
+repository-code: "https://github.com/mreinacampos/starclusters-in-jwst"
+url: "https://mreinacampos.github.io/starclusters-in-jwst/"
+keywords:
+  - astronomy
+  - globular clusters
+  - galaxy clusters
+  - JWST
+  - Poisson point process
+preferred-citation:
+  type: article
+  title: "On the correlation between globular clusters and the distribution of dark matter in galaxy clusters: the case of Abell 2744"
+  authors:
+    - family-names: "Reina-Campos"
+      given-names: "Marta"
+      orcid: "https://orcid.org/0000-0002-8556-4280"
+    - family-names: "Speagle"
+      given-names: "Joshua S."
+    - family-names: "Harris"
+      given-names: "William E."
+  year: 2026
+  identifiers:
+    - type: other
+      value: "arXiv:2605.20352"
+      description: "arXiv preprint"
+  url: "https://arxiv.org/abs/2605.20352"
